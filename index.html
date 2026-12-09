@@ -306,6 +306,25 @@ body.comcarrinho footer{padding-bottom:80px}
 .rtv small{display:block;color:var(--muted);font-size:12px;font-weight:600}
 .rtv b{font-size:18px;letter-spacing:.02em;font-variant-numeric:tabular-nums;color:var(--ink);overflow-wrap:anywhere}
 .rtv button{background:var(--bg);border:1px solid var(--line);border-radius:999px;padding:8px 14px;font-weight:700;color:var(--safira);white-space:nowrap}
+.rtres{display:grid;gap:12px}
+.rtres[hidden],.rtcomp[hidden]{display:none}
+.rtcab{border:1px solid var(--line);border-radius:12px;padding:12px 14px;display:grid;gap:6px;background:var(--bg)}
+.rtcab .st{font-size:17px;font-weight:800;color:var(--safira)}
+.rtcab .st.ok{color:#0b5a2e}
+.rtcab .st.al{color:var(--red)}
+.rtcab small{color:var(--muted);font-size:12.5px}
+.rtcab .pv{font-size:14px;color:var(--ink)}
+.rtlin{list-style:none;margin:0;padding:0 0 0 6px;display:grid;gap:0;max-height:44vh;overflow:auto}
+.rtlin li{position:relative;padding:0 0 14px 22px;border-left:2px solid var(--line)}
+.rtlin li:last-child{border-left-color:transparent;padding-bottom:2px}
+.rtlin li:before{content:"";position:absolute;left:-7px;top:2px;width:12px;height:12px;border-radius:50%;background:#fff;border:2px solid var(--gold-2)}
+.rtlin li.at:before{background:var(--gold-2)}
+.rtlin li.ok:before{background:#0b5a2e;border-color:#0b5a2e}
+.rtlin b{display:block;font-size:14.5px;color:var(--ink)}
+.rtlin span{display:block;font-size:12.5px;color:var(--muted)}
+.rtlin em{display:block;font-style:normal;font-size:13px;color:var(--ink);margin-top:2px}
+.rtcomp{font-size:13.5px;margin:0}
+.rtcomp a{color:var(--safira);font-weight:700}
 .rtgo{display:block;text-align:center;background:#0b5a2e;color:#fff;font-weight:800;padding:14px;border-radius:12px;font-size:15.5px;text-decoration:none}
 .rtgo:hover{background:#0a4a26}
 .lanc{background:linear-gradient(90deg,#0B0B0F 0%,#0F2A5F 100%);border-bottom:1px solid rgba(200,162,74,.45);color:#E7D7C6;cursor:pointer}
@@ -1059,11 +1078,11 @@ renderFilters(); renderGrid(); renderCart();
     <button class="x" type="button" data-rtfechar aria-label="Fechar">×</button>
     <h2 id="rtTit">Rastrear entrega</h2>
     <form class="rtf" id="rtForm" novalidate>
-      <p>Seu pedido é entregue pela transportadora <b>Princesa dos Campos</b>. Informe os dados da nota fiscal que veio com o pedido.</p>
+      <p>Seu pedido é entregue pela transportadora <b>Princesa dos Campos</b>. Informe os dados da nota fiscal que veio com o pedido e veja o rastreio aqui mesmo.</p>
       <label>CPF ou CNPJ da nota fiscal<input id="rtDoc" inputmode="numeric" autocomplete="off" placeholder="Somente números"></label>
       <label>Nº da nota fiscal<input id="rtNf" inputmode="numeric" autocomplete="off" placeholder="Ex.: 001234"></label>
       <p class="rtmsg" id="rtMsg" role="alert"></p>
-      <button class="prgo" type="submit">Rastrear entrega</button>
+      <button class="prgo" type="submit" id="rtBtn">Rastrear entrega</button>
     </form>
     <div class="rtpasso" id="rtPasso2" hidden>
       <p>Abra o site da transportadora e, em <b>Rastrear entrega</b>, cole os dois números abaixo.</p>
@@ -1071,6 +1090,12 @@ renderFilters(); renderGrid(); renderCart();
       <div class="rtv"><div><small>Nº da nota fiscal</small><b id="rtNfV"></b></div><button type="button" data-rtcopia="rtNfV">Copiar</button></div>
       <a class="rtgo" href="https://encomendas.princesadoscampos.com.br/" target="_blank" rel="noopener">Abrir rastreio da Princesa dos Campos</a>
       <button class="prsec" type="button" id="rtVoltar">Corrigir os números</button>
+    </div>
+    <div class="rtres" id="rtRes" hidden>
+      <div class="rtcab" id="rtCab"></div>
+      <ol class="rtlin" id="rtLin"></ol>
+      <p class="rtcomp" id="rtComp" hidden></p>
+      <button class="prsec" type="button" id="rtNova">Rastrear outra nota</button>
     </div>
   </div>
 </div>
@@ -1080,7 +1105,7 @@ renderFilters(); renderGrid(); renderCart();
   const so = v => String(v||"").replace(/\D/g,"");
   const abrir = () => {
     try { const d = localStorage.getItem("sirius_rastreio_doc"); if (d && !$("#rtDoc").value) $("#rtDoc").value = d; } catch(e){}
-    $("#rtForm").hidden = false; $("#rtPasso2").hidden = true; $("#rtMsg").textContent = "";
+    $("#rtForm").hidden = false; $("#rtPasso2").hidden = true; $("#rtRes").hidden = true; $("#rtMsg").textContent = "";
     $("#rtm").classList.add("on"); document.body.classList.add("lock");
     setTimeout(()=>($("#rtDoc").value ? $("#rtNf") : $("#rtDoc")).focus(), 50);
   };
@@ -1091,15 +1116,75 @@ renderFilters(); renderGrid(); renderCart();
   window.addEventListener("hashchange", () => { if (location.hash === "#rastreio") abrir(); });
   $("#rtm").addEventListener("click", e => { if (e.target.closest("[data-rtfechar]")) fechar(); });
   document.addEventListener("keydown", e => { if (e.key === "Escape" && $("#rtm").classList.contains("on")) fechar(); });
-  $("#rtForm").addEventListener("submit", e => {
+  // Consulta o rastreio direto no sistema da Princesa dos Campos (o mesmo que o site deles usa).
+  // Se não der certo (sistema fora do ar ou mudou), cai no passo antigo: copiar os números e abrir o site deles.
+  const RT_API = "https://encomendas.princesadoscampos.com.br/wp-json/brudam-api/api/v1/tracking/ocorrencias/cnpj/nf";
+  const NOMES = {"ENTREGA REALIZADA NORMALMENTE":"Entrega realizada","ENTREGA REALIZADA MANUAL":"Entrega realizada","ENTREGA REALIZADA PARCIAL":"Entrega realizada parcial",
+    "EMISSAO REALIZADA":"Pedido recebido pela transportadora","EMISSAO REALIZADA VIA EDI":"Pedido recebido pela transportadora",
+    "TRANSFERENCIA ENTRE BASES INICIADA":"Saiu da unidade de origem","TRANSFERENCIA ENTRE BASES FINALIZADA":"Chegou na unidade de destino",
+    "MANIFESTADO":"Em rota de entrega","MANIFESTADO DE ENTREGA":"Em rota de entrega","SAIDA PARA ENTREGA":"Saiu para entrega","EM ROTA DE ENTREGA":"Em rota de entrega",
+    "ENDERECO NAO LOCALIZADO":"Endereço não localizado","ENDERECO DE ENTREGA ERRADO":"Endereço incorreto","CLIENTE DESTINO MUDOU DE ENDERECO":"Endereço incorreto",
+    "DESTINATARIO AUSENTE":"Destinatário ausente","CLIENTE RETIRA MERCADORIA":"Retirada na unidade","MATERIAL RECUSADO PELO CLIENTE":"Recusado pelo destinatário",
+    "LOCAL FECHADO":"Local fechado","ENTREGA PREJUDICADA POR FALTA-HORARIO DE TEMPO HABIL":"Entrega adiada (fora do horário)",
+    "AGUARDANDO DATA DO AGENDAMENTO":"Aguardando agendamento","MERCADORIA DEVOLVIDA AO CLIENTE DE ORIGEM":"Devolvido ao remetente"};
+  const PROBLEMA = /ausente|n[aã]o localizado|incorreto|recusado|fechado|devolvido|retirada/i;
+  const escR = v => String(v==null?"":v).replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+  const titulo = t => String(t||"").toLowerCase().replace(/(^|\s)\S/g, c => c.toUpperCase());
+  const quando = v => { const m = String(v||"").match(/(\d{4})-(\d{2})-(\d{2})(?:[ T](\d{2}):(\d{2}))?/); return m ? `${m[3]}/${m[2]}/${m[1]}` + (m[4] ? ` às ${m[4]}:${m[5]}` : "") : String(v||""); };
+  const passoAntigo = (doc, nf) => { $("#rtDocV").textContent = doc; $("#rtNfV").textContent = nf; $("#rtForm").hidden = true; $("#rtRes").hidden = true; $("#rtPasso2").hidden = false; };
+  const mostrar = (doc, nf, d) => {
+    const bloco = Array.isArray(d) ? d[0] : d;
+    let ev = (bloco && Array.isArray(bloco.dados)) ? bloco.dados.slice() : null;
+    if (!ev || !ev.length) return false;
+    const pre = doc.slice(0,5);
+    const meus = ev.filter(x => String(x.cnpj_remetente||"").slice(0,5) === pre || String(x.cnpj_destinatario||"").slice(0,5) === pre);
+    if (meus.length) ev = meus;
+    const minutas = ev.filter(x => x.tipo === "Minuta"); if (minutas.length) ev = minutas;
+    ev.sort((a,b) => String(a.data).localeCompare(String(b.data)));
+    ev = ev.filter(x => !(x.obs && /EDI/.test(x.obs) && !/ENTREGA REALIZADA/.test(x.descricao||"")));
+    let lista = [];
+    for (const x of ev) {
+      const nome = NOMES[x.descricao] || titulo(x.descricao);
+      if (lista.length && lista[lista.length-1].nome === nome) continue;
+      lista.push({nome, data:x.data, raw:x.descricao||"", comp:(x.comprovante && x.comprovante[0] && x.comprovante[0].url) || ""});
+      if (/ENTREGA REALIZADA/.test(x.descricao||"") && !/PARCIAL/.test(x.descricao||"")) break;
+    }
+    if (!lista.length) return false;
+    const ult = lista[lista.length-1], entregue = /^Entrega realizada$/.test(ult.nome), prob = PROBLEMA.test(ult.nome);
+    const x0 = ev[0] || {};
+    $("#rtCab").innerHTML = `<div class="st ${entregue?"ok":prob?"al":""}">${entregue?"✓ ":""}${escR(ult.nome)}</div>
+      <small>Nota fiscal ${escR(x0.nf_numero || nf)}${x0.cte_numero ? " · CT-e " + escR(x0.cte_numero) : ""} · atualizado em ${escR(quando(ult.data))}</small>
+      ${!entregue && bloco.prev_entrega ? `<div class="pv">Previsão de entrega: <b>${escR(quando(bloco.prev_entrega).replace(/ às.*/,""))}</b></div>` : ""}
+      ${prob ? `<div class="pv">A transportadora não conseguiu entregar. Fale com a gente no WhatsApp que ajudamos a resolver.</div>` : ""}`;
+    $("#rtLin").innerHTML = lista.slice().reverse().map((e,i) => `<li class="${i===0 ? (entregue?"ok":"at") : ""}"><b>${escR(e.nome)}</b><span>${escR(quando(e.data))}</span></li>`).join("");
+    const comp = entregue && ult.comp;
+    $("#rtComp").hidden = !comp; if (comp) $("#rtComp").innerHTML = `<a href="${escR(comp)}" target="_blank" rel="noopener">Ver comprovante de entrega</a>`;
+    $("#rtForm").hidden = true; $("#rtPasso2").hidden = true; $("#rtRes").hidden = false;
+    return true;
+  };
+  $("#rtForm").addEventListener("submit", async e => {
     e.preventDefault();
     const doc = so($("#rtDoc").value), nf = so($("#rtNf").value);
     if (doc.length !== 11 && doc.length !== 14) { $("#rtMsg").textContent = "Confira o CPF (11 números) ou CNPJ (14 números)."; $("#rtDoc").focus(); return; }
     if (!nf) { $("#rtMsg").textContent = "Informe o número da nota fiscal."; $("#rtNf").focus(); return; }
     try { localStorage.setItem("sirius_rastreio_doc", doc); } catch(e){}
-    $("#rtDocV").textContent = doc; $("#rtNfV").textContent = nf;
-    $("#rtMsg").textContent = ""; $("#rtForm").hidden = true; $("#rtPasso2").hidden = false;
+    $("#rtMsg").textContent = "";
+    const btn = $("#rtBtn"); btn.disabled = true; btn.textContent = "Rastreando…";
+    try {
+      const ctl = new AbortController(); const tm = setTimeout(() => ctl.abort(), 20000);
+      const r = await fetch(`${RT_API}?documento=${doc}&numero=${nf}&comprovante=1`, {signal: ctl.signal});
+      clearTimeout(tm);
+      let j = null; try { j = await r.json(); } catch(err){}
+      if (r.ok && j && mostrar(doc, nf, j.data)) return;
+      if (r.status === 404 || (j && j.status === 0)) {
+        $("#rtMsg").textContent = "Não encontramos essa nota na transportadora. Confira o CPF/CNPJ e o número da nota. Se o pedido saiu hoje, o rastreio pode levar algumas horas para aparecer.";
+        return;
+      }
+      passoAntigo(doc, nf);
+    } catch(err) { passoAntigo(doc, nf); }
+    finally { btn.disabled = false; btn.textContent = "Rastrear entrega"; }
   });
+  $("#rtNova").addEventListener("click", () => { $("#rtRes").hidden = true; $("#rtForm").hidden = false; $("#rtNf").value = ""; $("#rtNf").focus(); });
   $("#rtVoltar").addEventListener("click", () => { $("#rtForm").hidden = false; $("#rtPasso2").hidden = true; });
   $("#rtPasso2").addEventListener("click", async e => {
     const b = e.target.closest("[data-rtcopia]"); if (!b) return;
