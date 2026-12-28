@@ -352,6 +352,10 @@ body.comcarrinho footer{padding-bottom:80px}
 .lpop .ls{color:#E7D7C6;font-size:13.5px;margin-top:4px}
 .lpop .lp{font-size:34px;font-weight:800;color:#C8A24A;margin:8px 0 12px}
 .lpop .lb{background:#C8A24A;color:#0B0B0F;border:0;padding:13px 26px;border-radius:4px;font-weight:800;font-size:15px;cursor:pointer}
+.lpop .pfim .pf-ico{font-size:46px;line-height:1;margin:6px 0 4px}
+.lpop .pfim .pf-txt{color:#E7D7C6;font-size:15px;line-height:1.5;margin:8px 4px 16px}
+.lpop .pfim .pf-txt b{color:#F3DFA6}
+.lpop .pfim{max-width:440px;padding:24px 22px 24px}
 .lpop .lbox2{max-width:980px}
 .lpop .lgrid{display:grid;grid-template-columns:repeat(3,1fr);gap:14px;margin-top:6px}
 .lpop .lcard{display:flex;flex-direction:column;align-items:center}
@@ -1219,6 +1223,33 @@ document.addEventListener("DOMContentLoaded",function(){ /* preços dos lançame
   b.appendChild(box);
 })();
 </script>
+<div class="lpop" id="promoFimPop" role="dialog" aria-modal="true" aria-label="Promoções do dia encerradas">
+  <div class="lbox pfim">
+    <button class="lx" type="button" id="promoFimX" aria-label="Fechar">×</button>
+    <div class="pf-ico" aria-hidden="true">⏰</div>
+    <span class="lt">Promoções do dia</span>
+    <div class="ln">Encerradas por hoje</div>
+    <p class="pf-txt">As promoções diárias se encerram <b>todos os dias às 15:00</b>.<br>Volte amanhã de manhã para conferir as novas ofertas!</p>
+    <button class="lb" type="button" id="promoFimOk">Ver os produtos</button>
+  </div>
+</div>
+<script>
+(function(){ /* a partir das 15:00 (horário de Brasília) avisa que as promoções do dia acabaram */
+  var pop=document.getElementById("promoFimPop"); if(!pop) return;
+  var agora=new Date(Date.now()-3*3600*1000); var h=agora.getUTCHours();
+  if(h<15) return;
+  var dia=agora.toISOString().slice(0,10), visto=false;
+  try{ visto=sessionStorage.getItem("promoFimVisto")===dia; }catch(e){}
+  if(visto) return;
+  window.__promoFim=true;
+  function fechar(){ pop.classList.remove("on"); window.__promoFim=false; if(typeof window.__depoisPromoFim==="function"){ var f=window.__depoisPromoFim; window.__depoisPromoFim=null; setTimeout(f,400); } }
+  setTimeout(function(){ pop.classList.add("on"); try{ sessionStorage.setItem("promoFimVisto",dia); }catch(e){} },500);
+  document.getElementById("promoFimX").addEventListener("click",fechar);
+  document.getElementById("promoFimOk").addEventListener("click",fechar);
+  pop.addEventListener("click",function(e){ if(e.target===pop) fechar(); });
+  document.addEventListener("keydown",function(e){ if(e.key==="Escape"&&pop.classList.contains("on")) fechar(); });
+})();
+</script>
 <div class="lpop" id="lancPop" role="dialog" aria-modal="true" aria-label="Chegou reposição: Armaf Club de Nuit Intenso Fuego">
   <div class="lbox nbox">
     <button class="lx" type="button" id="lancPopX" aria-label="Fechar">×</button>
@@ -1236,7 +1267,8 @@ document.addEventListener("DOMContentLoaded",function(){ /* preços dos lançame
   var pop=document.getElementById("lancPop"); if(!pop) return;
   function fechar(){ pop.classList.remove("on"); }
   var visto=false; try{ visto=sessionStorage.getItem("lancPopVisto")==="neymar-1"; }catch(e){}
-  if(!visto){ setTimeout(function(){ pop.classList.add("on"); try{ sessionStorage.setItem("lancPopVisto","neymar-1"); }catch(e){} },600); }
+  function abrir(){ pop.classList.add("on"); try{ sessionStorage.setItem("lancPopVisto","neymar-1"); }catch(e){} }
+  if(!visto){ if(window.__promoFim){ window.__depoisPromoFim=abrir; } else setTimeout(abrir,600); }
   document.getElementById("lancPopX").addEventListener("click",fechar);
   pop.addEventListener("click",function(e){ if(e.target===pop) fechar(); });
   document.addEventListener("keydown",function(e){ if(e.key==="Escape") fechar(); });
