@@ -383,6 +383,11 @@ body.comcarrinho footer{padding-bottom:80px}
 .lpop .nbox .ln{font-size:24px;margin-top:12px}
 .lpop .nbox .lb{background:linear-gradient(90deg,#ff8a1f,#e0301e);color:#fff}
 @media(max-width:640px){.lpop .nbox .nh{font-size:21px}.lpop .nbox .ln{font-size:19px}}
+.lpop .dbox{max-width:520px;padding:12px 12px 16px}
+.lpop .dbox img{max-height:72vh;width:auto;max-width:100%;margin:0 auto;background:#0B0B0F}
+.lpop .dbox .dbt{display:flex;gap:10px;justify-content:center;flex-wrap:wrap;margin-top:12px}
+.lpop .dbox .lb2{background:transparent;color:#C8A24A;border:1px solid #C8A24A;padding:12px 20px;border-radius:4px;font-weight:700;font-size:14px;cursor:pointer}
+@media(max-width:640px){.lpop .dbox .lb,.lpop .dbox .lb2{padding:11px 14px;font-size:13px}}
 .lpop .lx{position:absolute;top:8px;right:8px;width:36px;height:36px;border-radius:50%;border:1px solid rgba(200,162,74,.6);background:#0B0B0F;color:#C8A24A;font-size:22px;line-height:1;cursor:pointer;z-index:2}
 @media(max-width:640px){.lpop .ln{font-size:24px}.lpop .lp{font-size:28px}}
 
@@ -1276,6 +1281,32 @@ document.addEventListener("DOMContentLoaded",function(){ /* preços dos lançame
   document.addEventListener("keydown",function(e){ if(e.key==="Escape"&&pop.classList.contains("on")) fechar(); });
 })();
 </script>
+<div class="lpop" id="novPop" role="dialog" aria-modal="true" aria-label="Novidades de Dezembro">
+  <div class="lbox dbox">
+    <button class="lx" type="button" id="novPopX" aria-label="Fechar">×</button>
+    <img src="img/novidades-dezembro-2026.jpg?v=1" alt="Novidades de Dezembro: 19 novidades na Sírius Perfumaria">
+    <div class="dbt">
+      <button class="lb" type="button" id="novPopWa">Quero as novidades</button>
+      <button class="lb2" type="button" id="novPopOk">Ver os produtos</button>
+    </div>
+  </div>
+</div>
+<script>
+(function(){
+  var pop=document.getElementById("novPop"); if(!pop) return;
+  var visto=false; try{ visto=sessionStorage.getItem("novPopVisto")==="dez-2026"; }catch(e){}
+  if(visto) return;
+  window.__novPop=true;
+  function fechar(){ pop.classList.remove("on"); window.__novPop=false; if(typeof window.__depoisNov==="function"){ var f=window.__depoisNov; window.__depoisNov=null; setTimeout(f,400); } }
+  function abrir(){ pop.classList.add("on"); try{ sessionStorage.setItem("novPopVisto","dez-2026"); }catch(e){} }
+  if(window.__promoFim){ window.__depoisPromoFim=abrir; } else setTimeout(abrir,600);
+  document.getElementById("novPopX").addEventListener("click",fechar);
+  document.getElementById("novPopOk").addEventListener("click",fechar);
+  document.getElementById("novPopWa").addEventListener("click",function(){ try{ window.open(waLink("Olá! Vi as Novidades de Dezembro no site da Sírius e quero saber mais."),"_blank"); }catch(e){} fechar(); });
+  pop.addEventListener("click",function(e){ if(e.target===pop) fechar(); });
+  document.addEventListener("keydown",function(e){ if(e.key==="Escape"&&pop.classList.contains("on")) fechar(); });
+})();
+</script>
 <div class="lpop" id="lancPop" role="dialog" aria-modal="true" aria-label="Chegou reposição: Armaf Club de Nuit Intenso Fuego">
   <div class="lbox nbox">
     <button class="lx" type="button" id="lancPopX" aria-label="Fechar">×</button>
@@ -1294,7 +1325,7 @@ document.addEventListener("DOMContentLoaded",function(){ /* preços dos lançame
   function fechar(){ pop.classList.remove("on"); }
   var visto=false; try{ visto=sessionStorage.getItem("lancPopVisto")==="neymar-1"; }catch(e){}
   function abrir(){ pop.classList.add("on"); try{ sessionStorage.setItem("lancPopVisto","neymar-1"); }catch(e){} }
-  if(!visto){ if(window.__promoFim){ window.__depoisPromoFim=abrir; } else setTimeout(abrir,600); }
+  if(!visto){ if(window.__novPop){ window.__depoisNov=abrir; } else if(window.__promoFim){ window.__depoisPromoFim=abrir; } else setTimeout(abrir,600); }
   document.getElementById("lancPopX").addEventListener("click",fechar);
   pop.addEventListener("click",function(e){ if(e.target===pop) fechar(); });
   document.addEventListener("keydown",function(e){ if(e.key==="Escape") fechar(); });
